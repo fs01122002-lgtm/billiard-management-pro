@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#10251d"><link rel="manifest" href="manifest.webmanifest">
+<title>Billiard Management Pro</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1511;--panel:#14241d;--line:#2c473a;--text:#f2f7f3;--muted:#a9bbb0;--green:#35c477;--red:#b84c4c;--gold:#b88935}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px system-ui,Arial}
+header{background:#10251d;border-bottom:1px solid var(--line);padding:16px 22px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h1{font-size:clamp(19px,3vw,27px);margin:0}.sub,small,.muted{color:var(--muted)}
+main{max-width:1400px;margin:auto;padding:18px}.bar{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+.stats,.tables{display:grid;gap:12px}.stats{grid-template-columns:repeat(4,1fr);margin-bottom:20px}.tables{grid-template-columns:repeat(3,minmax(0,1fr))}
+.panel,.table{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:15px}.stat strong{display:block;font-size:26px;margin-top:6px}
+.table h3{margin:0}.top{display:flex;justify-content:space-between;align-items:center}.pill{border-radius:20px;padding:4px 9px;background:#273a30;font-size:11px}.on{background:#174b32;color:#8cf0b6}.pause{background:#59451e;color:#ffe19a}
+input{width:100%;background:#0c1913;border:1px solid var(--line);border-radius:9px;padding:10px;color:white;font:inherit;margin:8px 0}
+button{border:0;border-radius:9px;padding:10px 13px;font-weight:650;background:var(--green);color:#092016;cursor:pointer}button.alt{background:#2b4035;color:white}button.warn{background:var(--gold);color:#211806}button.red{background:var(--red);color:white}button:disabled{opacity:.45}
+.timer{font-size:28px;font-weight:750;font-variant-numeric:tabular-nums;margin:8px 0}.charge{font-size:20px;color:#8cf0b6;font-weight:700}.actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}.actions button{flex:1}
+.lower{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:18px}.row{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line);padding:9px 0}.hide{display:none!important}
+#login{max-width:430px;margin:9vh auto;padding:22px}.hint{font-size:12px;line-height:1.5;color:var(--muted)}h2{font-size:18px;margin:0 0 12px}
+@media(max-width:850px){.tables{grid-template-columns:repeat(2,1fr)}.stats{grid-template-columns:repeat(2,1fr)}.lower{grid-template-columns:1fr}}
+@media(max-width:480px){.tables{grid-template-columns:1fr}main{padding:12px}.stats{gap:8px}.panel,.table{padding:12px}}
+</style>
+</head>
+<body>
+<header><div><h1>🎱 BILLIARD MANAGEMENT PRO</h1><div class="sub">9 MEJA · Rp25.000/JAM · HITUNG PER MENIT</div></div><div class="bar"><span id="connection" class="sub">Belum terhubung</span><button id="logout" class="alt hide">Keluar</button></div></header>
+<main>
+<section id="setup" class="panel">
+<h2>Hubungkan database online</h2>
+<p class="hint">Masukkan URL project Supabase dan anon/public key. Pengaturan ini hanya perlu dilakukan sekali pada perangkat ini. Untuk pemakaian bersama, deploy aplikasi dan gunakan database project yang sama.</p>
+<input id="sburl" placeholder="https://PROJECT.supabase.co"><input id="sbkey" placeholder="Supabase anon/public key">
+<button id="saveconfig">Simpan pengaturan</button>
+</section>
+<section id="login" class="panel hide">
+<h2>Login kasir / admin</h2><input id="email" type="email" placeholder="Email akun"><input id="password" type="password" placeholder="Kata sandi">
+<button id="loginbtn">Masuk</button><p class="hint">Buat akun kasir/admin melalui Supabase Authentication setelah database disiapkan.</p>
+</section>
+<section id="app" class="hide">
+<div class="stats">
+ <div class="panel stat"><small>Meja bermain</small><strong id="playing">0 / 9</strong></div>
+ <div class="panel stat"><small>Meja kosong</small><strong id="empty">9 / 9</strong></div>
+ <div class="panel stat"><small>Omzet hari ini</small><strong id="today">Rp0</strong></div>
+ <div class="panel stat"><small>Transaksi hari ini</small><strong id="count">0</strong></div>
+</div>
+<div class="bar" style="justify-content:space-between;margin:18px 0 12px"><h2>Kontrol 9 Meja</h2><span class="muted">Perubahan tersinkron melalui database</span></div>
+<div class="tables" id="tables"></div>
+<div class="lower">
+ <section class="panel"><h2>Laporan omzet</h2><input type="date" id="reportdate"><div class="charge" id="reporttotal">Rp0</div><div class="muted" id="reportcount">0 transaksi</div><div id="reportrows"></div><button class="alt" id="printreport">Cetak laporan</button></section>
+ <section class="panel"><h2>Riwayat terbaru</h2><div id="history"></div></section>
+</div>
+</section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const RATE=25000, CFG='billiardpro_config';
+let sb=null,user=null,tables=[],history=[];
+const $=id=>document.getElementById(id), money=n=>'Rp'+Math.round(n).toLocaleString('id-ID');
+const day=d=>{let x=new Date(d);return `${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,'0')}-${String(x.getDate()).padStart(2,'0')}`};
+const esc=s=>String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const elapsed=t=>{if(!t.started_at)return 0;return Math.max(0,(t.paused_at?new Date(t.paused_at).getTime():Date.now())-new Date(t.started_at).getTime()-(t.paused_ms||0))};
+const minutes=t=>Math.floor(elapsed(t)/60000), charge=t=>Math.floor(minutes(t)*RATE/60);
+const clock=ms=>{let s=Math.floor(ms/1000);return [Math.floor(s/3600),Math.floor(s%3600/60),s%60].map(v=>String(v).padStart(2,'0')).join(':')};
+function setScreen(){ $('setup').classList.toggle('hide',!!sb);$('login').classList.toggle('hide',!sb||!!user);$('app').classList.toggle('hide',!user);$('logout').classList.toggle('hide',!user)}
+async function connect(){let c=JSON.parse(localStorage.getItem(CFG)||'null');if(!c)return;$('sburl').value=c.url;$('sbkey').value=c.key;sb=window.supabase.createClient(c.url,c.key);$('connection').textContent='Database siap';setScreen();let {data}=await sb.auth.getSession();user=data.session?.user||null;setScreen();if(user)await sync()}
+$('saveconfig').onclick=()=>{let url=$('sburl').value.trim(),key=$('sbkey').value.trim();if(!url.startsWith('https://')||!key){alert('Isi URL dan anon key Supabase yang benar.');return}localStorage.setItem(CFG,JSON.stringify({url,key}));location.reload()};
+$('loginbtn').onclick=async()=>{let {data,error}=await sb.auth.signInWithPassword({email:$('email').value,password:$('password').value});if(error)return alert(error.message);user=data.user;setScreen();await sync()};
+$('logout').onclick=async()=>{await sb.auth.signOut();user=null;setScreen()};
+async function sync(){let a=await sb.from('tables').select('*').order('id');if(a.error){alert('Database belum siap: '+a.error.message);return}tables=a.data;let b=await sb.from('transactions').select('*').order('ended_at',{ascending:false}).limit(100);if(b.error){alert(b.error.message);return}history=b.data;render();$('connection').textContent='● Online · '+user.email}
+async function patchTable(id,patch){let {error}=await sb.from('tables').update(patch).eq('id',id);if(error)alert(error.message);await sync()}
+function render(){let active=tables.filter(t=>t.started_at).length,today=history.filter(x=>day(x.ended_at)===day(Date.now()));$('playing').textContent=active+' / 9';$('empty').textContent=(9-active)+' / 9';$('today').textContent=money(today.reduce((s,x)=>s+x.amount,0));$('count').textContent=today.length;
+$('tables').innerHTML=tables.map(t=>{let on=!!t.started_at,p=!!t.paused_at;return `<article class="table"><div class="top"><h3>MEJA ${t.id}</h3><span class="pill ${on?(p?'pause':'on'):''}">${!on?'KOSONG':p?'DIJEDA':'BERMAIN'}</span></div>${on?`<p>${esc(t.customer||'Pelanggan')}</p><div class="timer" id="timer${t.id}">${clock(elapsed(t))}</div><div class="muted" id="mins${t.id}">${minutes(t)} menit</div><div class="charge" id="cost${t.id}">${money(charge(t))}</div><div class="actions"><button class="warn" onclick="pauseTable(${t.id},${!p})">${p?'Lanjutkan':'Jeda'}</button><button class="red" onclick="finishTable(${t.id})">Selesai & struk</button></div>`:`<input id="name${t.id}" placeholder="Nama pelanggan (opsional)"><div class="timer">00:00:00</div><div class="muted">Siap digunakan</div><div class="actions"><button onclick="startTable(${t.id})">Mulai bermain</button></div>`}</article>`}).join('');
+let d=$('reportdate').value||day(Date.now()),rows=history.filter(x=>day(x.ended_at)===d);$('reporttotal').textContent=money(rows.reduce((s,x)=>s+x.amount,0));$('reportcount').textContent=rows.length+' transaksi';$('reportrows').innerHTML=rows.map(x=>`<div class="row"><span>Meja ${x.table_id} · ${esc(x.customer)}<small>${x.minutes} menit</small></span><b>${money(x.amount)}</b></div>`).join('')||'<p class="muted">Belum ada transaksi.</p>';
+$('history').innerHTML=history.slice(0,12).map(x=>`<div class="row"><span>Meja ${x.table_id} · ${esc(x.customer)}<small>${new Date(x.ended_at).toLocaleString('id-ID')} · ${x.minutes} menit</small></span><b>${money(x.amount)}</b></div>`).join('')||'<p class="muted">Belum ada transaksi.</p>'}
+async function startTable(id){let t=tables.find(x=>x.id===id),name=$('name'+id).value.trim();await patchTable(id,{customer:name||'Pelanggan',started_at:new Date().toISOString(),paused_at:null,paused_ms:0})}
+async function pauseTable(id,resume){let t=tables.find(x=>x.id===id);let patch=resume?{paused_ms:(t.paused_ms||0)+(Date.now()-new Date(t.paused_at).getTime()),paused_at:null}:{paused_at:new Date().toISOString()};await patchTable(id,patch)}
+async function finishTable(id){let t=tables.find(x=>x.id===id);if(!t?.started_at)return;let m=minutes(t),amount=Math.floor(m*RATE/60),ended=new Date().toISOString();let tx={table_id:id,customer:t.customer||'Pelanggan',started_at:t.started_at,ended_at:ended,minutes:m,amount};let {error}=await sb.from('transactions').insert(tx);if(error)return alert(error.message);await patchTable(id,{customer:null,started_at:null,paused_at:null,paused_ms:0});receipt({...tx,id})}
+function receipt(t){let w=window.open('','_blank','width=400,height=600');if(!w)return alert('Izinkan pop-up untuk cetak struk.');w.document.write(`<html><body style="font:14px monospace;padding:20px"><center><h2>BILLIARD MANAGEMENT</h2>STRUK PEMBAYARAN</center><hr>Meja: ${t.id}<br>Pelanggan: ${esc(t.customer)}<br>Mulai: ${new Date(t.started_at).toLocaleString('id-ID')}<br>Selesai: ${new Date(t.ended_at).toLocaleString('id-ID')}<br>Durasi: ${t.minutes} menit<br>Tarif: ${money(RATE)}/jam<hr><h3>TOTAL: ${money(t.amount)}</h3><center>Terima kasih!</center><script>window.onload=()=>window.print()<\/script></body></html>`);w.document.close()}
+$('reportdate').value=day(Date.now());$('reportdate').onchange=render;$('printreport').onclick=()=>window.print();
+setInterval(()=>{tables.filter(t=>t.started_at&&!t.paused_at).forEach(t=>{let a=$('timer'+t.id);if(a)a.textContent=clock(elapsed(t));let b=$('mins'+t.id);if(b)b.textContent=minutes(t)+' menit';let c=$('cost'+t.id);if(c)c.textContent=money(charge(t))})},1000);
+connect();
+if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+</script>
+</body></html>

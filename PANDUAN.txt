@@ -1,0 +1,38 @@
+# Billiard Management Pro — paket awal online
+
+## Yang sudah disiapkan
+- Dashboard 9 meja, timer, jeda/lanjut, hitung tarif Rp25.000/jam berdasarkan menit penuh.
+- Simpan sesi dan transaksi di database Supabase.
+- Laporan omzet berdasarkan tanggal.
+- Cetak struk dan cetak laporan.
+- Tampilan responsif untuk HP dan laptop; manifest PWA dasar.
+
+## Penting
+Paket ini adalah starter aplikasi yang perlu dikonfigurasi dan dipublikasikan. Saya tidak dapat membuat akun Supabase/Vercel atau menerbitkannya ke akun Anda tanpa akses dan persetujuan Anda. Database online belum aktif sampai langkah berikut dilakukan.
+
+## Langkah 1 — Buat database gratis
+1. Buka https://supabase.com dan buat akun/project gratis.
+2. Di project, buka SQL Editor.
+3. Salin seluruh isi `supabase_setup.sql`, lalu jalankan.
+4. Buka Project Settings > API. Salin Project URL dan anon/public key.
+5. Di Authentication > Providers, pastikan Email aktif. Buat akun kasir/admin melalui Authentication > Users > Add user.
+
+## Langkah 2 — Publikasikan aplikasi
+1. Buka https://vercel.com dan buat akun gratis.
+2. Buat repository GitHub baru, unggah semua isi folder paket ini.
+3. Di Vercel pilih Add New > Project, impor repository tersebut, lalu Deploy.
+4. Buka URL Vercel yang diberikan.
+
+## Langkah 3 — Hubungkan
+1. Buka URL aplikasi Vercel.
+2. Masukkan Supabase Project URL dan anon/public key pada panel pengaturan.
+3. Login dengan akun yang dibuat di Supabase.
+4. Buka URL yang sama dari HP dan laptop. Tambahkan ke layar utama HP melalui menu browser > Add to Home Screen.
+
+## Catatan operasional dan keamanan
+- Gunakan hanya anon/public key, jangan pernah memasukkan service_role key ke aplikasi browser.
+- SQL contoh ini memberi semua pengguna terautentikasi akses penuh ke tabel. Untuk operasional multi-kasir, sebaiknya ditingkatkan dengan role admin/kasir, pembatasan hak akses, dan audit log sebelum dipakai secara komersial.
+- Cetak struk memerlukan browser mengizinkan pop-up dan printer yang sudah tersambung.
+- Perhitungan saat ini menggunakan menit penuh (floor): pecahan menit tidak ditagih sampai menit berikutnya. Bila ingin pembulatan ke rupiah terdekat per detik/menit, rumus dapat disesuaikan.
+- Agar pembaruan lintas perangkat terasa langsung, langkah lanjutan perlu menambahkan subscription Realtime pada aplikasi; saat ini perangkat mengambil data saat login dan setelah aksi transaksi.
+- PWA ini membutuhkan HTTPS (URL Vercel menyediakan HTTPS). Service worker dasar disertakan; mode offline penuh belum diaktifkan.
